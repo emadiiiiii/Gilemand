@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حساب کتاب گروهی گیله‌مندان - محافظت شده</title>
+    
+    <style>
+        /* --- استایل‌های CSS --- */
+        body {
+            font-family: Tahoma, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            direction: rtl; /* جهت‌دهی از راست به چپ برای فارسی */
+            text-align: right;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h1, h2 {
+            color: #4a4e69;
+            border-bottom: 2px solid #5a189a;
+            padding-bottom: 5px;
+        }
+
+        /* استایل فرم ورود داده */
+        .input-section input, .input-section select, .input-section button {
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: calc(33.33% - 10px); /* تقسیم عرض بین ۳ عنصر */
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        
+        /* تنظیم عرض برای موبایل */
+        @media (max-width: 600px) {
+            .input-section input, .input-section select, .input-section button {
+                width: 100%;
+            }
+        }
+
+        .input-section button {
+            background-color: #5a189a;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: auto;
+        }
+
+        .input-section button:hover {
+            background-color: #43007a;
+        }
+
+        /* استایل جدول */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #9d4edd;
+            color: white;
+        }
+
+        /* استایل خلاصه تراز */
+        #balanceSummary > div {
+            padding: 10px 15px;
+            margin: 8px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .owe { /* بدهکار */
+            background-color: #ffcccc;
+            color: #cc0000;
+        }
+
+        .receive { /* طلبکار */
+            background-color: #ccffcc;
+            color: #008000;
+        }
+        
+        /* استایل صفحه ورود */
+        #loginScreen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 80vh;
+        }
+        #loginScreen input {
+            width: 300px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #loginScreen button {
+            width: 300px;
+            padding: 12px;
+            background-color: #5a189a;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #loginScreen button:hover {
+            background-color: #43007a;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loginScreen" class="container">
+        <h2>ورود به سیستم حسابداری</h2>
+        <input type="password" id="passwordInput" placeholder="رمز عبور را وارد کنید" required>
+        <button id="loginButton">ورود</button>
+        <p id="loginError" style="color: red; margin-top: 15px; display: none;">رمز عبور اشتباه است. لطفاً دوباره تلاش کنید.</p>
+        <p style="margin-top: 20px; color: #888; font-size: 0.9em;">(رمز پیش‌فرض: 1234)</p>
+    </div>
+
+    <div id="mainApp" class="container" style="display: none;">
+        <h1>حساب کتاب گروهی گیله‌مندان</h1>
+
+        <div class="input-section">
+            <h2>ثبت هزینه جدید</h2>
+            <form id="expenseForm">
+                <input type="text" id="title" placeholder="عنوان (مثلاً: ناهار)" required>
+                <input type="number" id="amount" placeholder="مبلغ (تومان)" required min="1">
+                <select id="payer" required>
+                    <option value="">پرداخت کننده</option>
+                    </select>
+                <button type="submit">ثبت</button>
+                <small style="display: block; margin-top: 10px;">توجه: فعلاً فرض بر این است که هزینه بین همه افراد به‌طور مساوی تقسیم می‌شود.</small>
+            </form>
+        </div>
+
+        <h2>تراکنش‌ها</h2>
+        <table id="expensesTable">
+            <thead>
+                <tr>
+                    <th>عنوان</th>
+                    <th>مبلغ</th>
+                    <th>پرداخت کننده</th>
+                    <th>سهم هر نفر</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+
+        <hr>
+
+        <h2>تراز نهایی (طلب/بدهی)</h2>
+        <div id="balanceSummary">
+            </div>
+    </div>
+
+    <script>
+        /* --- منطق جاوا اسکریپت --- */
+        
+        // --- تنظیمات امنیتی ---
+        const SECRET_PASSWORD = "1234"; // رمز عبور برای ورود
+        const loginScreen = document.getElementById('loginScreen');
+        const mainApp = document.getElementById('mainApp');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginButton = document.getElementById('loginButton');
+        const loginError = document.getElementById('loginError');
+
+        // --- داده‌ها ---
+        const PEOPLE = ["abbas", "aria", "arshia", "bita", "emad", "fatemeh", "jafar", "karan", "mahtab", "saeedeh", "shayan"];
+        const expenses = [];
+        let balances = {};
+
+        // --- عناصر DOM ---
+        const expenseForm = document.getElementById('expenseForm');
+        const payerSelect = document.getElementById('payer');
+        const expensesTableBody = document.querySelector('#expensesTable tbody');
+        const balanceSummaryDiv = document.getElementById('balanceSummary');
+
+        // --- ۱. آماده‌سازی اولیه ---
+
+        // پر کردن منوی آبشاری (Select) پرداخت کننده
+        function populatePayerSelect() {
+            PEOPLE.forEach(person => {
+                const option = document.createElement('option');
+                option.value = person;
+                // تبدیل نام به حالت خواناتر (اولین حرف بزرگ)
+                option.textContent = person.charAt(0).toUpperCase() + person.slice(1);
+                payerSelect.appendChild(option);
+            });
+        }
+
+        // مقداردهی اولیه تراز همه افراد به صفر
+        function initializeBalances() {
+            PEOPLE.forEach(person => {
+                balances[person] = 0;
+            });
+        }
+
+        // --- ۲. منطق اصلی (محاسبات) ---
+
+        function calculateBalances() {
+            // بازنشانی ترازها برای محاسبه مجدد از ابتدا
+            initializeBalances();
+
+            // تعداد افرادی که در تقسیم هزینه مشارکت دارند (فعلاً همه)
+            const numberOfParticipants = PEOPLE.length;
+
+            expenses.forEach(expense => {
+                const { amount, payer } = expense;
+                
+                // محاسبه سهم مساوی هر نفر
+                const sharePerPerson = amount / numberOfParticipants;
+
+                // به‌روزرسانی تراز برای همه افراد
+                PEOPLE.forEach(person => {
+                    if (person === payer) {
+                        // پرداخت کننده: مبلغ پرداختی او اضافه می‌شود و سهم خودش کسر می‌شود. (طلب)
+                        balances[person] += amount - sharePerPerson;
+                    } else {
+                        // سایر شرکت‌کنندگان: سهم بدهی آن‌ها کسر می‌شود. (بدهی)
+                        balances[person] -= sharePerPerson;
+                    }
+                });
+            });
+
+            renderBalanceSummary();
+        }
+
+        // --- ۳. رندر کردن (نمایش) ---
+
+        // نمایش خلاصه تراز نهایی
+        function renderBalanceSummary() {
+            balanceSummaryDiv.innerHTML = ''; // پاک کردن نتایج قبلی
+
+            // مرتب‌سازی افراد بر اساس مقدار تراز (طلبکاران بالا، بدهکاران پایین)
+            const sortedPeople = [...PEOPLE].sort((a, b) => balances[b] - balances[a]);
+
+            sortedPeople.forEach(person => {
+                const balance = balances[person];
+                const div = document.createElement('div');
+                // فرمت‌دهی مبلغ به صورت هزارگان جدا شده
+                const formattedBalance = Math.abs(balance).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+                
+                if (balance > 0.01) { // طلبکار است
+                    div.className = 'receive';
+                    div.textContent = `${person.charAt(0).toUpperCase() + person.slice(1)} (طلبکار): ${formattedBalance} تومان طلب دارد.`;
+                } else if (balance < -0.01) { // بدهکار است
+                    div.className = 'owe';
+                    div.textContent = `${person.charAt(0).toUpperCase() + person.slice(1)} (بدهکار): ${formattedBalance} تومان بدهکار است.`;
+                } else { // تسویه شده است
+                    // کلاس خاصی برای تسویه شده نمی‌گذاریم یا یک کلاس خنثی
+                    div.textContent = `${person.charAt(0).toUpperCase() + person.slice(1)}: تسویه شد. (نزدیک صفر)`;
+                }
+                balanceSummaryDiv.appendChild(div);
+            });
+        }
+
+        // افزودن ردیف جدید به جدول هزینه‌ها
+        function addExpenseRowToTable(expense, share) {
+            const row = expensesTableBody.insertRow();
+            row.insertCell().textContent = expense.title;
+            // فرمت‌دهی مبلغ
+            row.insertCell().textContent = expense.amount.toLocaleString(); 
+            row.insertCell().textContent = expense.payer.charAt(0).toUpperCase() + expense.payer.slice(1);
+            row.insertCell().textContent = share.toFixed(0).toLocaleString();
+        }
+
+
+        // --- ۴. مدیریت رویدادها ---
+
+        // مدیریت فرم ثبت هزینه
+        expenseForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const title = document.getElementById('title').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const payer = document.getElementById('payer').value;
+
+            if (!title || isNaN(amount) || amount <= 0 || !payer) {
+                alert("لطفاً همه فیلدها را به درستی پر کنید.");
+                return;
+            }
+
+            const newExpense = {
+                title,
+                amount,
+                payer,
+                participants: PEOPLE
+            };
+
+            expenses.push(newExpense);
+            
+            // نمایش و محاسبه
+            const sharePerPerson = amount / PEOPLE.length;
+            addExpenseRowToTable(newExpense, sharePerPerson);
+            calculateBalances();
+            
+            // پاک کردن فرم
+            expenseForm.reset();
+        });
+
+        // مدیریت ورود با رمز عبور
+        loginButton.addEventListener('click', () => {
+            if (passwordInput.value === SECRET_PASSWORD) {
+                loginScreen.style.display = 'none';
+                mainApp.style.display = 'block';
+                // شروع کارکردهای اصلی برنامه پس از ورود موفق
+                populatePayerSelect();
+                initializeBalances();
+                renderBalanceSummary();
+            } else {
+                loginError.style.display = 'block';
+                passwordInput.value = ''; // پاک کردن فیلد پسورد برای تلاش مجدد
+            }
+        });
+        
+        // فعال کردن ورود با دکمه Enter در صفحه رمز
+        passwordInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                loginButton.click();
+            }
+        });
+
+        // --- اجرای اولیه ---
+        // برنامه منتظر ورود می‌ماند.
+    </script>
+</body>
+</html>
